@@ -91,8 +91,34 @@ RUN if [ "${BUILD}" = "true" ]; then \
 FROM ros:${ROS_DISTRO}-ros-base AS standard
 ARG ROS_DISTRO
 
+# Install Nav2's dependencies here too, the builder's apt installs are not copied over
+RUN --mount=type=bind,from=builder-arm64,source=/root/nav2_ws/src,target=/tmp/nav2_src \
+    apt-get update \
+    && if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then \
+         rosdep init; \
+       fi && rosdep update \
+    && rosdep install -y --ignore-src --from-paths /tmp/nav2_src -r \
+       --skip-keys "slam_toolbox \
+                    turtlebot3_gazebo \
+                    gazebo_ros_pkgs \
+                    ros_gz \
+                    ros_gz_sim \
+                    ros_gz_bridge \
+                    rviz2 \
+                    nav2_rviz_plugins \
+                    nav2_bringup \
+                    nav2_system_tests \
+                    nav2_minimal_tb3_sim \
+                    nav2_minimal_tb4_description \
+                    nav2_minimal_tb4_sim" \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /root/nav2_ws
 COPY --from=builder-arm64 /root/nav2_ws/install /root/nav2_ws/install
+
+# Fail the build if a Nav2 binary is missing a shared library
+RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
+    bash /tmp/check_shared_libs.sh
 
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh

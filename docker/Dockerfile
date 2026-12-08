@@ -145,11 +145,24 @@ RUN if [ "${BUILD}" = "true" ]; then \
 FROM osrf/ros:${ROS_DISTRO}-desktop-full AS devel
 ARG ROS_DISTRO
 
+WORKDIR /root/nav2_ws
+COPY --from=builder-full /root/nav2_ws /root/nav2_ws
+
+# Install Nav2's dependencies here too, the builder's apt installs are not copied over
+RUN apt-get update \
+    && if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then \
+         rosdep init; \
+       fi && rosdep update \
+    && rosdep install -y --ignore-src --from-paths src -r \
+       --skip-keys "slam_toolbox turtlebot3_gazebo" \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy ROS dependencies from builder to ensure ABI compatibility
 COPY --from=builder-full /opt/ros/${ROS_DISTRO} /opt/ros/${ROS_DISTRO}
 
-WORKDIR /root/nav2_ws
-COPY --from=builder-full /root/nav2_ws /root/nav2_ws
+# Fail the build if a Nav2 binary is missing a shared library
+RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
+    bash /tmp/check_shared_libs.sh
 
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh
@@ -163,11 +176,25 @@ RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh
 FROM osrf/ros:${ROS_DISTRO}-desktop-full AS standard
 ARG ROS_DISTRO
 
+# Install Nav2's dependencies here too, the builder's apt installs are not copied over
+RUN --mount=type=bind,from=builder-full,source=/root/nav2_ws/src,target=/tmp/nav2_src \
+    apt-get update \
+    && if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then \
+         rosdep init; \
+       fi && rosdep update \
+    && rosdep install -y --ignore-src --from-paths /tmp/nav2_src -r \
+       --skip-keys "slam_toolbox turtlebot3_gazebo" \
+    && rm -rf /var/lib/apt/lists/*
+
 # Copy ROS dependencies from builder to ensure ABI compatibility
 COPY --from=builder-full /opt/ros/${ROS_DISTRO} /opt/ros/${ROS_DISTRO}
 
 WORKDIR /root/nav2_ws
 COPY --from=builder-full /root/nav2_ws/install /root/nav2_ws/install
+
+# Fail the build if a Nav2 binary is missing a shared library
+RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
+    bash /tmp/check_shared_libs.sh
 
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh
@@ -220,6 +247,10 @@ RUN apt update && \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/share/doc /usr/share/man /root/.ros \
     && rm -rf /root/nav2_ws/src
+
+# Fail the build if a Nav2 binary is missing a shared library
+RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
+    bash /tmp/check_shared_libs.sh
 
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh
