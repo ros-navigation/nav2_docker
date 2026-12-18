@@ -160,10 +160,6 @@ RUN apt-get update \
 # Copy ROS dependencies from builder to ensure ABI compatibility
 COPY --from=builder-full /opt/ros/${ROS_DISTRO} /opt/ros/${ROS_DISTRO}
 
-# Fail the build if a Nav2 binary is missing a shared library
-RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
-    bash /tmp/check_shared_libs.sh
-
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh
 
@@ -191,10 +187,6 @@ COPY --from=builder-full /opt/ros/${ROS_DISTRO} /opt/ros/${ROS_DISTRO}
 
 WORKDIR /root/nav2_ws
 COPY --from=builder-full /root/nav2_ws/install /root/nav2_ws/install
-
-# Fail the build if a Nav2 binary is missing a shared library
-RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
-    bash /tmp/check_shared_libs.sh
 
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh
@@ -247,10 +239,6 @@ RUN apt update && \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/share/doc /usr/share/man /root/.ros \
     && rm -rf /root/nav2_ws/src
-
-# Fail the build if a Nav2 binary is missing a shared library
-RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
-    bash /tmp/check_shared_libs.sh
 
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh

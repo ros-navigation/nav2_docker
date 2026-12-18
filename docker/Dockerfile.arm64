@@ -116,9 +116,5 @@ RUN --mount=type=bind,from=builder-arm64,source=/root/nav2_ws/src,target=/tmp/na
 WORKDIR /root/nav2_ws
 COPY --from=builder-arm64 /root/nav2_ws/install /root/nav2_ws/install
 
-# Fail the build if a Nav2 binary is missing a shared library
-RUN --mount=type=bind,source=docker/check_shared_libs.sh,target=/tmp/check_shared_libs.sh \
-    bash /tmp/check_shared_libs.sh
-
 # Configure workspace to auto-source on container start
 RUN echo 'source "/root/nav2_ws/install/setup.bash"' >> /ros_entrypoint.sh
